@@ -444,7 +444,7 @@ const KEYS = [
   [0.972, [-14, 18, 40],   [4, 3, -2]],
   [1.000, [0.4, 43, 46.5], [6, 0, -5.5]]          // the photograph's view
 ];
-const posS = spline(KEYS.map(k => k[1])), tgtS = spline(KEYS.map(k => k[2]));
+let posS = spline(KEYS.map(k => k[1])), tgtS = spline(KEYS.map(k => k[2]));
 function camAt(q) {
   let i = 0; while (i < KEYS.length - 2 && q > KEYS[i + 1][0]) i++;
   const f = clamp((q - KEYS[i][0]) / (KEYS[i + 1][0] - KEYS[i][0]));
@@ -453,11 +453,19 @@ function camAt(q) {
   return [posS.raw(t), tgtS.raw(t)];
 }
 const corridor = []; for (let i = 0; i <= 700; i++) { const p = camAt(i / 700)[0]; if (p[1] < 26) corridor.push(p); }
+// camera-only correction, applied after the corridor was traced so the planting stays exactly as it was:
+// over Überhaus's roof the path ran through a tower (the screen went solid green); it now walks the gap
+// between the tower columns
+KEYS[23][1] = [183.5, 11, 40]; KEYS[24][1] = [183.2, 8.3, 13.3];
+posS = spline(KEYS.map(k => k[1]));
 function corridorDist(x, z) { let m = 1e9; for (const p of corridor) { const d = (p[0] - x) ** 2 + (p[2] - z) ** 2; if (d < m) m = d; } return Math.sqrt(m); }
 function stationDist(x, z) { let d = 1e9; for (const s of STATIONS) if (s.r) d = Math.min(d, Math.hypot(x - s.x, z - s.z) - s.r); return d; }
 const siteDist = siteDistA;
+// round two: level ground under the aerial places added outside the valley floor (14, 15, 16, 17, the roof bridge)
+const FLAT_X = [[-19, 406, 21], [236, 134, 18], [271, 174, 24], [213, 107, 14], [243, 19, 18]];
 function flatness(x, z) {
-  const a = 1 - sstep(1, 20, siteDistA(x, z));
+  let fx = 0; for (const [cx, cz, r] of FLAT_X) fx = Math.max(fx, 1 - sstep(r, r + 22, Math.hypot(x - cx, z - cz)));
+  const a = Math.max(fx, 1 - sstep(1, 20, siteDistA(x, z)));
   const b = 1 - sstep(.96, 1.16, basinN(x, z));
   const p = 1 - sstep(1.0, 1.5, Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz));
   const st = 1 - sstep(0, 24, stationDist(x, z));
@@ -518,6 +526,14 @@ Geo.prototype.cone = function (cx, cy, cz, r, h, col, seg = 7) {
     this.tri(p0, tip, p1, col); }
 };
 
+// a thin three-sided limb between two points (tilted trunks and branches)
+Geo.prototype.strut = function (a, b, w, col) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = Math.hypot(dx, dy, dz) || 1, d = [dx / L, dy / L, dz / L];
+  let ux = -dz, uz = dx, ul = Math.hypot(ux, uz); if (ul < 1e-6) { ux = 1; uz = 0; ul = 1; } ux /= ul; uz /= ul;
+  const v = [d[1] * uz, d[2] * ux - d[0] * uz, -d[1] * ux];
+  const P = (p, k) => { const an = k / 3 * 6.2832, c = Math.cos(an) * w / 2, s = Math.sin(an) * w / 2; return [p[0] + ux * c + v[0] * s, p[1] + v[1] * s, p[2] + uz * c + v[2] * s]; };
+  for (let k = 0; k < 3; k++) this.quad(P(a, k), P(a, k + 1), P(b, k + 1), P(b, k), col);
+};
 // cylinder (side + top), annular wall, flat disc and an elliptical band — the round buildings need these
 Geo.prototype.cyl = function (cx, y0, cz, r, h, col, seg = 32, topCol) {
   const tc = topCol || col;
@@ -565,7 +581,7 @@ Geo.prototype.gable = function (cx, y, cz, L, W, H, col, rot = 0, gableCol) {
 
 /* ---------------- palette (linear) ---------------- */
 const C = {
-  stone: lin('#ECE5D6'), stoneTop: lin('#F4EFE4'), stele: lin('#CDBFA6'), glass: lin('#5E5A52'), plinth: lin('#D9D0BD'),
+  stone: lin('#DDD8CB'), stoneTop: lin('#E8E4DA'), stele: lin('#CDBFA6'), glass: lin('#5E5A52'), plinth: lin('#D9D0BD'),
   paving: lin('#CFC6B1'), dry: lin('#B59A62'), lawn: lin('#4C8424'), path: lin('#D3C6A6'), rock: lin('#5F5C55'),
   trunk: lin('#3B2C1E'), pine: lin('#2C3F21'), pine2: lin('#38502A')
 };
@@ -704,19 +720,19 @@ const BUILD = {
   // I — a hollow concrete teardrop standing in a round bed planted in fish-scale rows (aerial label 12; q33)
   I(s) {
     const R = 15;
-    G.kind = K.LAWN; G.disc(s.x, .14, s.z, R, R, C.lawn, 56); G.kind = K.STATIC;
+    G.disc(s.x, .14, s.z, R, R, lin('#3E5A2C'), 56);                                  // dark planted bed, as in the photographs
     G.ring(s.x, 0, s.z, R, R + 2.6, .12, C.paving, 64);
     G.ring(s.x, 0, s.z, R + 2.6, R + 3.1, .5, M_.granite, 64);
     for (let row = -4; row <= 4; row++) for (let col = -5; col <= 5; col++) {        // white kerbs in scale arcs
       const cx = s.x + col * 3.6 + (row % 2 ? 1.8 : 0), cz = s.z + row * 2.7;
       for (let k = 0; k < 7; k++) { const a = Math.PI * (k + .5) / 7, x = cx + Math.cos(a) * 1.9, z = cz - Math.sin(a) * 1.9;
         if (Math.hypot(x - s.x, z - s.z) > R - .6) continue;
-        G.box(x, .22, z, .9, .16, .22, lin('#E4E0D6'), Math.PI / 2 - a); }
+        G.box(x, .22, z, .9, .16, .22, lin('#E4E0D6'), a + Math.PI / 2); }
     }
     const tip = 7.2, r0 = 3.6, out = [];
     for (let i = 0; i <= 28; i++) { const a = .62 + (6.2832 - 1.24) * i / 28; out.push([Math.cos(a) * r0, Math.sin(a) * r0]); }
     out.unshift([tip, 0]); out.push([tip, 0]);
-    G.disc(s.x + 1.2, .3, s.z, 5.4, 4.2, lin('#D9D5CB'), 32);
+    G.disc(s.x + 1.2, .16, s.z, 5.4, 4.2, lin('#D9D5CB'), 32);
     for (let i = 0; i < out.length - 1; i++) {
       const [ax, az] = out[i], [bx, bz] = out[i + 1], L = Math.hypot(bx - ax, bz - az);
       if (i === 14) continue;                                                        // the doorway on the far side
@@ -887,8 +903,8 @@ function gateHall(x, z, L, W, rot, y0 = 0) {
 function smallPine(x, z, y, h, lean = .25, dir = 0) {
   const dx = Math.cos(dir), dz = Math.sin(dir);
   G.kind = K.TRUNK;
-  for (let k = 0; k < 3; k++) { const t = (k + .5) / 3, bend = lean * h * t * t;
-    G.box(x + dx * bend, y + h * t * .82, z + dz * bend, .32 - k * .06, h * .3, .32 - k * .06, C.trunk, dir); }
+  const tp = t => [x + dx * lean * h * t * t, y + h * t * .82, z + dz * lean * h * t * t];
+  for (let k = 0; k < 3; k++) G.strut(tp(k / 3), tp((k + 1) / 3 + .02), .36 - k * .06, C.trunk);
   G.kind = K.PINE;
   const tx = x + dx * lean * h, tz = z + dz * lean * h;
   G.blob(tx, y + h * .92, tz, h * .42, h * .14, h * .36, jitter(C.pine, .15), .18, 1);
@@ -916,6 +932,9 @@ function terraces(at, xa, xb, z0, n, depth, h0, dh, amp, ph, crop) {
       G.quad(P(x1, b1 - wt, h + cap), P(x1, b1 - wt, h), P(x, b0 - wt, h), P(x, b0 - wt, h + cap), STONES[1]);
       if (k === 0) G.quad(P(x1, a1, h + .12), P(x1, a1, 0), P(x, a0, 0), P(x, a0, h + .12), STONES[(i % 5)]);
     }
+    // end walls: the beds were open at both ends and read as hovering slabs from the side
+    for (const xe of [xa, xb]) { const a = zE(k, xe), b = zE(k + 1, xe);
+      G.quad(P(xe, a, 0), P(xe, b, 0), P(xe, b, h + cap), P(xe, a, h + cap), STONES[1]); }
   }
 }
 const littleTree = (x, z, y = 0, col) => {
@@ -932,7 +951,7 @@ Object.assign(BUILD, {
   B(s) {
     const rot = -.06, at = frame2(s, rot), L = 62, W = 40, Y0 = 4.2, T = 2.4, YT = Y0 + T;
     let [x, z] = at(0, 0);
-    G.box(x, .05, z, L + 26, .1, W + 24, C.paving, rot);
+    G.box(x, .05, z, L + 18, .1, W + 8, C.paving, rot);
     G.box(x, Y0 / 2, z, L - 10, Y0, W - 10, M_.uGlass, rot);
     for (let i = 0; i <= 17; i++) for (const sd of [-1, 1]) { const [mx, mz] = at(-(L - 10) / 2 + (L - 10) * i / 17, sd * ((W - 10) / 2 + .05));
       G.box(mx, Y0 / 2, mz, .18, Y0, .22, M_.uSlab, rot); }
@@ -1037,9 +1056,12 @@ Object.assign(BUILD, {
     for (const [dx, dz, r0, r1, h] of [[0, 2, 15.5, 16.4, 4.2], [-9, -9, 4, 4.8, 3.4], [-1, -14.5, 2.4, 3.1, 2.8], [10.5, -6, 5.4, 6.2, 3.6], [13.5, 5, 2.8, 3.5, 3], [-13, 4, 2.6, 3.3, 2.8], [0, 6, 7, 7.8, 3]])
       G.ring(s.x + dx, 0, s.z + dz, r0, r1, h, M_.brick, 44, M_.terracottaTop);
     G.kind = K.LAWN; G.disc(s.x, .2, s.z + 6, 7, 7, C.lawn, 36); G.kind = K.STATIC;
-    littleTree(s.x - 2, s.z + 5); littleTree(s.x + 2.5, s.z + 7.5, 0, lin('#C1122B'));
-    for (let i = 0; i < 28; i++) { const a = i / 28 * 6.2832 + .05;
-      G.box(s.x + Math.cos(a) * 21.95, 3.4, s.z + Math.sin(a) * 21.95, .3, 3.2, .8, M_.dark, -a); }
+    { const d0 = G.d.length, m0 = G.meta.length;                    // the two bed trees are replaced by one pine; their
+      littleTree(s.x - 2, s.z + 5); littleTree(s.x + 2.5, s.z + 7.5, 0, lin('#C1122B'));   // random draws are kept so
+      G.d.length = d0; G.meta.length = m0;                             // the rest of the garden does not reshuffle
+      const sv = seed; smallPine(s.x + .5, s.z + 6, .2, 6.5, .22, -.8); seed = sv; }
+    for (const a of [Math.atan2(ST.D.z - s.z, ST.D.x - s.x), Math.atan2(-s.z - 4, -s.x + 8)])   // two doors, facing the paths
+      G.box(s.x + Math.cos(a) * 21.95, 1.25, s.z + Math.sin(a) * 21.95, .3, 2.5, 1.1, M_.dark, -a);
     G.ring(s.x, 0, s.z, 22, 25.5, .12, C.paving, 48);
   },
   // D — a white canopy with round openings over round flower beds, segmented square columns and a mirror wall
@@ -1139,9 +1161,9 @@ Object.assign(BUILD, {
     for (let i = 0; i < 4; i++) { const [u0, v0] = edge[i], [u1, v1] = edge[i + 1], L = Math.hypot(u1 - u0, v1 - v0);
       G.box(s.x + (u0 + u1) / 2, .25, s.z + (v0 + v1) / 2, L + 1, .5, .9, M_.flag, Math.atan2(-(v1 - v0), u1 - u0)); }
     G.box(s.x, .1, s.z, 3.2, .1, 2 * B, M_.flag);                             // flagstone path, north–south
-    G.box(s.x, .12, s.z, 11, .12, 11, M_.terrace, .7854);                    // square paved terrace at the centre
+    G.box(s.x, .12, s.z, 11, .12, 11, lin('#C9BFA8'), .7854);                 // square flagstone terrace at the centre (beige, #89)
     for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if ((i + j) % 2 === 0) {
-      const u = i * 1.9, v = j * 1.9; G.box(s.x + (u - v) * .7071, .19, s.z + (u + v) * .7071, 1.7, .02, 1.7, M_.terrace2, .7854); }
+      const u = i * 1.9, v = j * 1.9; G.box(s.x + (u - v) * .7071, .19, s.z + (u + v) * .7071, 1.7, .02, 1.7, M_.flag, .7854); }
     for (let gu = -5; gu <= 5; gu++) for (let gv = -4; gv <= 4; gv++) {
       const u = gu * 8.4 + (gv % 2 ? 4.2 : 0), v = gv * 6.6;
       if (!inside(u, v, 6) || Math.abs(u) < 5 || Math.abs(u) + Math.abs(v) < 12) continue;
@@ -1198,10 +1220,27 @@ Object.assign(BUILD, {
 });
 
 // the colonnade pavilion's pool (rotated with its site plan)
-WATERS.push({ type: 'poly', pts: [[POOL.x0, POOL.z0], [POOL.x0, POOL.z1], [POOL.x1, POOL.z1], [POOL.x1, POOL.z0]].map(([x, z]) => toWorld(x, z)) });
+WATERS.push({ type: 'poly', pts: [[POOL.x0, POOL.z0], [POOL.x0, POOL.z1], [POOL.x1, POOL.z1], [POOL.x1, POOL.z0]].map(([x, z]) => toWorld(x, z)), deep: [.42, .43, .39] });   // shallow, pale-floored (photo #168)
 G.site = false;
 for (const s of STATIONS) if (BUILD[s.id]) { G.kind = K.STATIC; G.v = 0; BUILD[s.id](s); }
-const PATHS = [];
+const PATHS = [], TREE_AT = [], TREE_R = [], KILL = [];
+const toLocal = (s, rot, x, z) => { const dx = x - s.x, dz = z - s.z, c = Math.cos(rot), sn = Math.sin(rot); return [dx * c - dz * sn, dx * sn + dz * c]; };
+const X16 = { x: 271, z: 174, ux: -.431, uz: .902 };                       // the paver strip runs NNW–SSE (aerial 16)
+const BRIDGE = { cx: 45, cz: 2, R: 14, a0: -.66, a1: Math.PI };            // Überhaus roof bridge, in B's plan frame
+function xtraBusy(x, z, m = 0) {
+  if (Math.abs(x - 128) < 17 + m && Math.abs(z - 170) < 3.6 + m) return true;                       // 6  long gallery
+  if (Math.abs(x - 130) < 17.6 + m && Math.abs(z - 194) < 13.6 + m) return true;                     // 7  hedged garden
+  if (Math.hypot(x + 19, z - 406) < 18 + m) return true;                                              // 14 ring garden
+  if (Math.hypot((x - 236) / (15.5 + m), (z - 134) / (11.5 + m)) < 1) return true;                    // 15 sand garden
+  if (Math.hypot((x - 213) / (11.5 + m), (z - 107) / (8.5 + m)) < 1) return true;                     // 17 rock garden
+  if (Math.hypot(x - 143, z - 246) < 16 + m) return true;                                             // 20 winding paths
+  { const dx = x - X16.x, dz = z - X16.z, a = dx * X16.ux + dz * X16.uz, b = -dx * X16.uz + dz * X16.ux;
+    if (Math.abs(a) < 21 + m && Math.abs(b) < 5 + m) return true; }                                   // 16 paver strip
+  { const [lx, lz] = toLocal(ST.B, -.06, x, z), r = Math.hypot(lx - BRIDGE.cx, lz - BRIDGE.cz);
+    let a = Math.atan2(lz - BRIDGE.cz, lx - BRIDGE.cx); if (a < BRIDGE.a0) a += 6.2832;
+    if (Math.abs(r - BRIDGE.R) < 2 + m && a <= BRIDGE.a1 + .05) return true; }
+  return false;
+}
 const pathDist = (x, z) => { let d = 1e9; for (const [ax, az, bx, bz] of PATHS) { const vx = bx - ax, vz = bz - az, t = clamp(((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)); d = Math.min(d, Math.hypot(x - ax - vx * t, z - az - vz * t)); } return d; };
 // white paths from each station to the promenade, as in the aerial photograph
 for (const s of STATIONS) {
@@ -1268,15 +1307,19 @@ G.site = false; G.kind = K.STATIC;
     G.kind = K.STATIC;
     return true;
   };
-  const tree = (x, z, lod, hill) => {
+  const tree = (x, z, lod, hill) => { const t0 = G.meta.length / 6, ok = tree1(x, z, lod, hill); TREE_R.push(x, z, t0, G.meta.length / 6); return ok; };
+  const tree1 = (x, z, lod, hill) => {
+    TREE_AT.push(x, z);
     if (NEAR_B(x, z)) return soloTree(x, z, hill);
     const fore = inForeground(x, z) || inPoolside(x, z);
     const y = heightAt(x, z) - .3;
+    const seen = !lod && (basinN(x, z) < 1.05 || corridorDist(x, z) < 70);   // far trees are only ever seen as canopy
     const pc = inPoolside(x, z) ? .12 : inForeground(x, z) ? (x < 0 ? .75 : .45) : hill ? .2 : .14;
     if (rnd() < pc) {                                           // conifer
       const h = 10 + rnd() * 9, r = 2.3 + rnd() * 1.3, col = jitter(rnd() < .5 ? C.pine : C.pine2, .22);
-      if (lod) { G.kind = K.TRUNK; G.box(x, y + 1.2, z, .5, 2.4, .5, C.trunk); }
-      G.kind = K.PINE; for (let k = 0; k < (lod ? 3 : 2); k++) G.cone(x, y + 1.8 + k * h * .25, z, r * (1 - k * .25), h * .48, col, lod ? 7 : 5);
+      G.kind = K.TRUNK; if (lod) G.box(x, y + 1.2, z, .5, 2.4, .5, C.trunk); else if (seen) G.strut([x, y, z], [x, y + 2.2, z], .5, C.trunk);   // no cones hanging in the air
+      const c0 = lod || seen ? 1.8 : .5;
+      G.kind = K.PINE; for (let k = 0; k < (lod ? 3 : 2); k++) G.cone(x, y + c0 + k * h * .25, z, r * (1 - k * .25), h * .48, col, lod ? 7 : 5);
     } else {
       const col = hill ? pick(AUTUMN_HILL) : pick(AUTUMN_NEAR), sz = (lod ? 1.9 : 2.8) + rnd() * (lod ? 2.2 : 2.6), th = 1.8 + rnd() * 1.4;
       G.kind = K.TRUNK; if (lod) G.box(x, y + th / 2, z, .45, th, .45, C.trunk);
@@ -1284,7 +1327,15 @@ G.site = false; G.kind = K.STATIC;
       const k = lod ? 2 + Math.floor(rnd() * 2) : 1 + Math.floor(rnd() * 2);
       for (let j = 0; j < k; j++) {
         const r = sz * (lod ? .62 + rnd() * .4 : .85);
-        G.blob(x + (rnd() - .5) * sz * .9, y + th + sz * (.55 + rnd() * .5), z + (rnd() - .5) * sz * .9, r, r * (.85 + rnd() * .35), r, jitter(col, .16), .14, lod);
+        const bx = x + (rnd() - .5) * sz * .9;
+        let by = y + th + sz * (.55 + rnd() * .5); const bz = z + (rnd() - .5) * sz * .9, ry = r * (.85 + rnd() * .35);
+        // a crown that reaches neither the ground nor its trunk gets a limb, so no crown floats; far-off trees
+        // (only ever seen as canopy) instead sit their crown on the ground, which costs nothing
+        if (!lod && !seen) by = Math.min(by, y + .25 + ry * .86);
+        G.blob(bx, by, bz, r, ry, r, jitter(col, .16), .14, lod);
+        const bottom = by - ry * .86;
+        if (lod ? (Math.hypot(bx - x, bz - z) > r * .85 || bottom > y + th + .1) : seen && bottom > y + .3) {
+          G.kind = K.TRUNK; G.strut([x, y + (lod ? th * .8 : 0), z], [bx, by - ry * .3, bz], lod ? .3 : .42, C.trunk); G.kind = K.LEAF; }
       }
     }
     return true;
@@ -1310,7 +1361,7 @@ G.site = false; G.kind = K.STATIC;
       const a = rnd() * 6.283, e = Math.sqrt(rnd()) * .97, x = BASIN.cx + Math.cos(a) * BASIN.rx * e, z = BASIN.cz + Math.sin(a) * BASIN.rz * e;
       if (blocked(x, z, 2) || corridorDist(x, z) < 4) continue;
       const r = .7 + rnd() * 1.2; G.kind = K.LEAF; G.v = rnd();
-      G.blob(x, r * .45, z, r * 1.3, r * .7, r * 1.1, jitter(pick(AUTUMN_NEAR), .2), .2, 0); n++; } }
+      const t0 = G.meta.length / 6; G.blob(x, r * .45, z, r * 1.3, r * .7, r * 1.1, jitter(pick(AUTUMN_NEAR), .2), .2, 0); TREE_R.push(x, z, t0, G.meta.length / 6); n++; } }
   // 3c) fill the open garden floor with trees: a jittered grid so no clearing is left bare
   { const STEP = SMALL ? 12 : 8.5;
     for (let gx = BASIN.cx - BASIN.rx; gx <= BASIN.cx + BASIN.rx; gx += STEP)
@@ -1324,8 +1375,178 @@ G.site = false; G.kind = K.STATIC;
   // 4) a thin scatter over the far hills
   scatter(1800 * M, () => [-700 + rnd() * 1450, -780 + rnd() * 1500, 0, true],
     (x, z) => basinN(x, z) > 1.7 && nearA(x, z) > 150 && corridorDist(x, z) >= 12);
+  // 5) polish: the bare ground the tour passes over gets what the photographs and aerials show there — forest around
+  //    the Korean garden (aerial render), golden grass round the cube (#146, #192), gravel meadow round the marble
+  //    sculptures (#89), flowers round the canopy (#8), a dark stone field round the terracotta drum (#67, #176) and
+  //    low meadow planting elsewhere on the valley floor. It runs last on its own seed, so nothing built before moves.
+  { const seed0 = seed; seed = 4242;
+    const TG = new Map(), TC = 6, tk = (i, j) => i * 4096 + j;
+    const addT = (x, z) => { const k = tk(Math.floor(x / TC), Math.floor(z / TC)); if (!TG.has(k)) TG.set(k, []); TG.get(k).push(x, z); };
+    for (let i = 0; i < TREE_AT.length; i += 2) addT(TREE_AT[i], TREE_AT[i + 1]);
+    const nearTree = (x, z, r) => { const i0 = Math.floor(x / TC), j0 = Math.floor(z / TC);
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const L = TG.get(tk(i0 + i, j0 + j)); if (L) for (let q = 0; q < L.length; q += 2) if (Math.hypot(L[q] - x, L[q + 1] - z) < r) return true; }
+      return false; };
+    const local = (s, rot, x, z) => { const dx = x - s.x, dz = z - s.z, c = Math.cos(rot), sn = Math.sin(rot); return [dx * c - dz * sn, dx * sn + dz * c]; };
+    const streamX = lz => { const P = [[-41, 0], [-43, 9], [-40, 18], [-44, 27], [-41, 36], [-45, 46], [-43, 56]];
+      for (let i = 0; i < P.length - 1; i++) if (lz <= P[i + 1][1]) { const t = clamp((lz - P[i][1]) / (P[i + 1][1] - P[i][1])); return P[i][0] + (P[i + 1][0] - P[i][0]) * t; } return -43; };
+    // what is already built on the ground (station by station)
+    const busyF = (x, z) => { const [lx, lz] = local(ST.F, .12, x, z);
+      return (lx > -27 && lx < 29 && lz > -21 && lz < 48) || Math.hypot((lx + 40) / 14, (lz + 8) / 11) < 1 || (lz > -4 && lz < 62 && Math.abs(lx - streamX(lz)) < 6.5) ||
+        (Math.abs(lx + 32) < 6.5 && Math.abs(lz + 19) < 5.5) || (Math.abs(lx + 52) < 5 && Math.abs(lz + 3) < 5) || (Math.abs(lx - 46) < 9.5 && Math.abs(lz - 8) < 8); };
+    const busy = (x, z) => {
+      const d = id => Math.hypot(x - ST[id].x, z - ST[id].z);
+      if (d('F') < 75 && busyF(x, z)) return true;
+      { const [u, v] = [x - ST.H.x, z - ST.H.z]; if (Math.abs(u) / 48 + Math.abs(v) / 33 <= 1) return true; }
+      if (d('G') < 33 || d('J') < 25 || d('I') < 19 || d('C') < 31.5) return true;
+      { const [lx, lz] = local(ST.K, .55, x, z); if ((Math.abs(lx) < 23.5 && Math.abs(lz) > 3.5 && Math.abs(lz) < 23.2) || (Math.abs(lx) < 5.8 && Math.abs(lz) < 5.8) || (Math.abs(lx) < 21 && lz < -22.6 && lz > -25.4)) return true; }
+      { const [lx, lz] = local(ST.D, .2, x, z); if (Math.abs(lx) < 18 && Math.abs(lz) < 11) return true; }
+      if (Math.abs(x - ST.P.x) < 18.6 && Math.abs(z - ST.P.z) < 18.6) return true;
+      if (Math.hypot((x - ST.E.x) / 35, (z - ST.E.z) / 22) < 1) return true;
+      { const [lx, lz] = local(ST.B, -.06, x, z); if (Math.abs(lx) < 41.5 && Math.abs(lz) < 25.5) return true; }
+      if (xtraBusy(x, z, 1.2)) return true;
+      return siteDistA(x, z) < 2.5 || pathDist(x, z) < 2.4 || loopDist(x, z) < LOOP.w / 2 + .8 || Math.hypot((x - POND.x) / (POND.rx + 3), (z - POND.z) / (POND.rz + 3)) < 1;
+    };
+    const GRASS = [['#C8A45E', 30], ['#B8914A', 20], ['#D9BE7C', 18], ['#8C8B4E', 18], ['#A27A3C', 14]];
+    const GOLD = [['#D6B060', 40], ['#C99A48', 30], ['#E3C982', 20], ['#B48A3E', 10]];
+    const FLOWERS = [['#E58AB2', 20], ['#F4EEF0', 20], ['#C04C86', 14], ['#B9A3D6', 12], ['#6F8F3A', 30]];
+    const tuft = (x, z, pal, hMul = 1) => { if (busy(x, z)) { rnd(); rnd(); return; } const h = (.7 + rnd() * .6) * hMul; G.kind = K.DRY; G.cone(x, heightAt(x, z) - .05, z, .55 + rnd() * .4, h, jitter(pick(pal), .12), 4); G.kind = K.STATIC; };
+    const bed = (x, z, col) => { const y = heightAt(x, z) + .025, c = [x, y, z], a0 = rnd() * 6.2832, P = [];
+      for (let k = 0; k < 5; k++) { const a = a0 + k / 5 * 6.2832, r = 2.4 + rnd() * 1.1; P.push([x + Math.cos(a) * r, y, z + Math.sin(a) * r]); }
+      G.kind = K.DRY; for (let k = 0; k < 5; k++) G.triUp(c, P[k], P[(k + 1) % 5], col); G.kind = K.STATIC; };
+    const shrub = (x, z, pal) => { const r = .5 + rnd() * .6; G.kind = K.LEAF; G.v = rnd(); G.blob(x, heightAt(x, z) + r * .35, z, r * 1.2, r * .7, r, jitter(pick(pal), .2), .2, 0); G.kind = K.STATIC; };
+    // the sight lines of the Korean-garden beats stay open (no new tree between the camera and what it looks at)
+    const SIGHT = []; for (let q = .33; q <= .48; q += .004) { const [e, t] = camAt(q); SIGHT.push([e[0], e[2], t[0], t[2], e[1], t[1]]); }
+    const sightDist = (x, z) => { let d = 1e9; for (const [ax, az, bx, bz, ay, by] of SIGHT) { const vx = bx - ax, vz = bz - az, t = clamp(((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz));
+      if (ay + (by - ay) * t < 14) d = Math.min(d, Math.hypot(x - ax - vx * t, z - az - vz * t)); } return d; };   // only where the line of sight runs below the crowns
+    // a) forest around the Korean garden, as in its aerial render: deciduous autumn trees with a few pines
+    for (let gx = ST.F.x - 72; gx <= ST.F.x + 72; gx += 6.5) for (let gz = ST.F.z - 72; gz <= ST.F.z + 72; gz += 6.5) {
+      const x = gx + (rnd() - .5) * 4.5, z = gz + (rnd() - .5) * 4.5;
+      if (Math.hypot(x - ST.F.x, z - ST.F.z) > 70 || rnd() < .18 || busy(x, z) || corridorDist(x, z) < 9 || sightDist(x, z) < 6 || nearTree(x, z, 4.8) || siteDistA(x, z) < 6) continue;
+      const y = heightAt(x, z) - .3; addT(x, z);
+      if (rnd() < .2) { const h = 9 + rnd() * 6, r = 2.1 + rnd() * .9, col = jitter(rnd() < .5 ? C.pine : C.pine2, .2);
+        G.kind = K.TRUNK; G.box(x, y + 1.2, z, .45, 2.4, .45, C.trunk);
+        G.kind = K.PINE; for (let k = 0; k < 3; k++) G.cone(x, y + 1.8 + k * h * .25, z, r * (1 - k * .25), h * .48, col, 7); }
+      else { const th = 2 + rnd() * 1.2, r = 2 + rnd() * 1.4;
+        G.kind = K.TRUNK; G.box(x, y + th / 2, z, .4, th, .4, C.trunk);
+        G.kind = K.LEAF; G.v = rnd(); G.blob(x, y + th + r * .78, z, r, r * (.95 + rnd() * .15), r, jitter(pick(AUTUMN_NEAR), .12), .1, 1); }
+      G.kind = K.STATIC;
+    }
+    // b) the dark stone field round the terracotta drum
+    G.ring(ST.C.x, 0, ST.C.z, 25.5, 31, .05, lin('#4B4943'), 64);
+    for (let i = 0; i < 70; i++) { const a = rnd() * 6.2832, rr = 26.3 + rnd() * 4.2, x = ST.C.x + Math.cos(a) * rr, z = ST.C.z + Math.sin(a) * rr;
+      if (pathDist(x, z) < 2.2) continue;
+      if (i % 3) { const r = .35 + rnd() * .45; G.kind = K.ROCK; G.blob(x, r * .3, z, r * 1.2, r * .75, r, jitter(lin('#3E3C38'), .25), .25, 0); G.kind = K.STATIC; }
+      else tuft(x, z, GRASS, .8); }
+    // c) meadow planting over the rest of the open floor
+    const S4 = 4.2;
+    for (let gx = -210; gx <= 262; gx += S4) for (let gz = -60; gz <= 425; gz += S4) {
+      const x = gx + (rnd() - .5) * S4 * .9, z = gz + (rnd() - .5) * S4 * .9;
+      const inF = Math.hypot(x - ST.F.x, z - ST.F.z) < 78, inA = nearA(x, z) < 64;
+      if (!(basinN(x, z) < 1.0 || inF || inA) || Math.abs(heightAt(x, z)) > .5) continue;
+      if (busy(x, z) || corridorDist(x, z) < 1.6 || nearTree(x, z, 3.4)) continue;
+      const dK = Math.hypot(x - ST.K.x, z - ST.K.z), dD = Math.hypot(x - ST.D.x, z - ST.D.z), dH = Math.hypot(x - ST.H.x, z - ST.H.z);
+      bed(x, z, jitter(lin(dK < 34 ? '#A98A45' : dH < 56 ? '#C6B68C' : dD < 30 ? '#6F7E3C' : '#7E8243'), .1));
+      if (dK < 34) { for (let k = 0; k < 4; k++) tuft(x + (rnd() - .5) * 3.4, z + (rnd() - .5) * 3.4, GOLD, 1.25); continue; }
+      if (dD < 30) { for (let k = 0; k < 3; k++) tuft(x + (rnd() - .5) * 3.2, z + (rnd() - .5) * 3.2, FLOWERS, .55); if (rnd() < .3) shrub(x, z, AUTUMN_NEAR); continue; }
+      if (dH < 56) { for (let k = 0; k < 2; k++) tuft(x + (rnd() - .5) * 3.2, z + (rnd() - .5) * 3.2, GRASS, .9); if (rnd() < .35) shrub(x, z, AUTUMN_NEAR); continue; }
+      if (rnd() < .25) continue;
+      for (let k = 0; k < 2; k++) tuft(x + (rnd() - .5) * 3.4, z + (rnd() - .5) * 3.4, GRASS);
+      if (rnd() < .18) shrub(x, z, AUTUMN_NEAR);
+    }
+    seed = seed0;
+  }
+  // 6) round two (owner's answers, 2026-11-18): the aerial places that had no model — 6 the long gallery, 7 the hedged
+  //    walled garden, 14 the second ring garden by J, 15 the sand garden with lawn swirls, 16 the paver strip,
+  //    17 the rock garden, 20 the terraced winding paths — and Überhaus's curved roof bridge (#4, #170, #190).
+  //    Simple massing in the file's style; own seed, so nothing built before moves.
+  { const seed0 = seed; seed = 9191;
+    const hy = (x, z) => heightAt(x, z);
+    const rock = (x, z, r, col = '#7E786E') => { G.kind = K.ROCK; G.blob(x, hy(x, z) + r * .3, z, r * 1.2, r * .8, r, jitter(lin(col), .2), .25, 0); G.kind = K.STATIC; };
+    const shrub = (x, z, r = .6 + rnd() * .5) => { G.kind = K.LEAF; G.v = rnd(); G.blob(x, hy(x, z) + r * .35, z, r * 1.2, r * .75, r, jitter(pick(AUTUMN_NEAR), .2), .2, 0); G.kind = K.STATIC; };
+    const grass = (x, z) => { G.kind = K.DRY; G.cone(x, hy(x, z) - .05, z, .5 + rnd() * .3, .7 + rnd() * .5, jitter(lin('#C8A45E'), .15), 4); G.kind = K.STATIC; };
+    // clear the trees and shrubs that stood where the new places go
+    for (let i = 0; i < TREE_R.length; i += 4) if (xtraBusy(TREE_R[i], TREE_R[i + 1], 2.5)) KILL.push(TREE_R[i + 2], TREE_R[i + 3]);
+    // 6 — a long low gallery in dark board-formed concrete with round roof lights
+    { const x = 128, z = 170;
+      G.box(x, 1.7, z, 32, 3.4, 6, lin('#3A3D40'), 0, lin('#55595D'));
+      G.box(x, 3.55, z, 32.8, .3, 6.8, lin('#4A4E52'), 0, lin('#5E6266'));
+      G.box(x, 1.4, z + 3.05, 26, 2.2, .1, M_.glass);
+      for (let i = 0; i < 6; i++) G.disc(x - 12.5 + i * 5, 3.72, z, .9, .9, lin('#D9D7CF'), 16);
+      G.box(x, .05, z, 38, .1, 9.5, C.paving); }
+    // 7 — a walled garden of tall hedges on gravel: a centre path, a small white pavilion at its head, two standing stones
+    { const x = 130, z = 194, hedge = lin('#3D6229');
+      G.box(x, .05, z, 34, .1, 26, lin('#CDBA98'));
+      G.kind = K.PINE;
+      for (const sx of [-1, 1]) G.box(x + sx * 14.8, 1.25, z, 4, 2.5, 24, hedge, 0, lin('#4C7432'));
+      for (const sx of [-1, 1]) G.box(x + sx * 9.6, 1.1, z + 12.4, 13.2, 2.2, 1.2, hedge, 0, lin('#4C7432'));
+      G.kind = K.STATIC;
+      G.box(x, .1, z + 1, 2.4, .1, 24, M_.flag);
+      G.box(x, 1.2, z - 8.5, 5.2, 2.4, 5.2, lin('#ECE8DE'), 0, lin('#F4F1EA'));
+      G.box(x, 2.42, z - 8.5, 3.6, .06, .9, lin('#2E3032')); G.box(x, 2.42, z - 8.5, .9, .06, 3.6, lin('#2E3032'));
+      for (const sx of [-1, 1]) { G.kind = K.ROCK; G.blob(x + sx * 4.2, 1.1, z + 3, .7, 1.3, .6, lin('#5C5852'), .15, 0); G.kind = K.STATIC; }
+      for (let i = 0; i < 10; i++) { const sx = i % 2 ? -1 : 1; shrub(x + sx * (5.5 + rnd() * 5), z - 4 + rnd() * 15, .5 + rnd() * .3); } }
+    // 14 — a dark ring path round dry planting, an inner dark ring and a pale round stone at the centre
+    { const x = -19, z = 406;
+      G.kind = K.DRY; G.disc(x, .04, z, 15.6, 15.6, lin('#B7A777'), 40); G.kind = K.STATIC;
+      G.ring(x, 0, z, 15.5, 17.6, .13, M_.slate, 64);
+      G.ring(x, 0, z, 3, 6.2, .13, M_.slate, 36);
+      G.cyl(x, 0, z, 3, .4, lin('#E9E5DA'), 24);
+      for (let i = 0; i < 22; i++) { const a = rnd() * 6.2832, r = 7.2 + rnd() * 7.4, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; i % 3 ? grass(px, pz) : shrub(px, pz); } }
+    // 15 — a sand garden with bean-shaped lawns and a scatter of stepping discs
+    { const x = 236, z = 134;
+      G.disc(x, .04, z, 15, 11, lin('#DCCFAF'), 40);
+      G.kind = K.LAWN;
+      for (let k = 0; k < 6; k++) { const a0 = rnd() * 6.2832, cx = x + (rnd() - .5) * 18, cz = z + (rnd() - .5) * 12;
+        for (let j = 0; j < 4; j++) { const a = a0 + j * .45, px = cx + Math.cos(a) * j * 1.6, pz = cz + Math.sin(a) * j * 1.6;
+          if (Math.hypot((px - x) / 13.5, (pz - z) / 9.5) < 1) G.disc(px, .07, pz, 1.5, 1.5, C.lawn, 14); } }
+      G.kind = K.STATIC;
+      for (let i = 0; i < 10; i++) G.disc(x + (rnd() - .5) * 22, .075, z + (rnd() - .5) * 15, .6, .6, lin('#A9A396'), 12); }
+    // 16 — a strip of square stone pavers either side of a dark path, running down the slope
+    { G.box(X16.x, .06, X16.z, 1.6, .12, 42, lin('#3B3D3F'), Math.atan2(X16.ux, X16.uz));
+      for (let i = 0; i < 8; i++) { const t = -17.5 + i * 5, sd = i % 2 ? 1 : -1, px = X16.x + X16.ux * t - X16.uz * sd * 3.2, pz = X16.z + X16.uz * t + X16.ux * sd * 3.2;
+        G.box(px, .08, pz, 4.2, .16, 4.2, lin('#B9B6AE'), Math.atan2(X16.ux, X16.uz)); if (i % 2) shrub(px - X16.uz * sd * 3.4, pz + X16.ux * sd * 3.4); } }
+    // 17 — a rock garden: a pile of grey boulders on sand
+    { const x = 213, z = 107;
+      G.disc(x, .04, z, 11, 8, lin('#D2C3A0'), 32);
+      for (let i = 0; i < 20; i++) { const a = rnd() * 6.2832, r = Math.sqrt(rnd()) * .85; rock(x + Math.cos(a) * r * 10, z + Math.sin(a) * r * 7, .6 + rnd() * (i < 5 ? 1.6 : .8)); } }
+    // 20 — terraced winding paths: grey paths following the contour, held by low dry-stone walls, shrubs between
+    { const x = 143, z = 246;
+      for (let k = 0; k < 3; k++) for (let i = 0; i < 12; i++) {
+        const t0 = -15 + i * 2.6, t1 = t0 + 2.6, w0 = Math.sin(t0 * .22 + k) * 2.2 + (k - 1) * 8, w1 = Math.sin(t1 * .22 + k) * 2.2 + (k - 1) * 8;
+        const ax = x + t0 * .6 + w0 * .8, az = z + t0 * .8 - w0 * .6, bx = x + t1 * .6 + w1 * .8, bz = z + t1 * .8 - w1 * .6;
+        if (Math.hypot((ax + bx) / 2 - x, (az + bz) / 2 - z) > 15) continue;
+        const L = Math.hypot(bx - ax, bz - az), r = Math.atan2(-(bz - az), bx - ax);
+        G.box((ax + bx) / 2, .07, (az + bz) / 2, L + .3, .14, 2.2, lin('#A8A9A6'), r);
+        G.box((ax + bx) / 2 + .8 * 1.6, .3, (az + bz) / 2 - .6 * 1.6, L + .3, .6, .5, M_.wallStone2, r);
+        if (i % 2) shrub((ax + bx) / 2 - .8 * 3.4, (az + bz) / 2 + .6 * 3.4); else grass((ax + bx) / 2 - .8 * 3.2, (az + bz) / 2 + .6 * 3.2);
+      } }
+    // Überhaus — the curved bridge: a wide ramp sweeping round the east end, up to the roof deck among the towers
+    { const at = frame2(ST.B, -.06), { cx, cz, R, a0, a1 } = BRIDGE, N = 44, W = 1.7, T = .35, YT = 6.6;
+      const [sx, sz] = at(cx + Math.cos(a0) * R, cz + Math.sin(a0) * R), y0 = Math.max(0, hy(sx, sz)) + .05;
+      const P = (a, r, y) => { const [wx, wz] = at(cx + Math.cos(a) * r, cz + Math.sin(a) * r); return [wx, y, wz]; };
+      const deck = lin('#B7BCB7'), side = lin('#8C9690'), rail = lin('#2C3230');
+      for (let i = 0; i < N; i++) {
+        const aa = a0 + (a1 - a0) * i / N, ab = a0 + (a1 - a0) * (i + 1) / N, ya = y0 + (YT - y0) * i / N, yb = y0 + (YT - y0) * (i + 1) / N;
+        G.quad(P(aa, R - W, ya), P(ab, R - W, yb), P(ab, R + W, yb), P(aa, R + W, ya), deck);
+        G.quad(P(aa, R + W, ya - T), P(ab, R + W, yb - T), P(ab, R - W, yb - T), P(aa, R - W, ya - T), side);
+        for (const r of [R - W, R + W]) {
+          G.quad(P(aa, r, ya - T), P(ab, r, yb - T), P(ab, r, yb), P(aa, r, ya), side);
+          G.quad(P(aa, r, ya), P(ab, r, yb), P(ab, r, yb + 1.05), P(aa, r, ya + 1.05), rail);        // dark metal balustrade
+        }
+        if (i % 6 === 3 && ya > 1.2) { const [px, , pz] = P(aa, R, 0), g = hy(px, pz); G.box(px, (g + ya - T) / 2, pz, .45, ya - T - g, .45, lin('#5E6A64')); }
+      }
+      { const [lx, lz] = at(29.6, cz); G.box(lx, YT - .02, lz, 3.2, .1, 2 * W, deck, -.06); } }
+    seed = seed0;
+  }
 }
-const sceneData = new Float32Array(G.d); G.d = null;
+// round two: drop the trees and shrubs that stood where a new place now is (their random draws were made as before)
+let sceneData;
+{ KILL.sort((a, b) => a - b); const keep = new Uint8Array(G.meta.length / 6).fill(1);
+  for (let i = 0; i < KILL.length; i += 2) keep.fill(0, KILL[i], KILL[i + 1]);
+  let n = 0; for (let t = 0; t < keep.length; t++) n += keep[t];
+  sceneData = new Float32Array(n * 27); const meta = new Float32Array(n * 6);
+  for (let t = 0, o = 0; t < keep.length; t++) if (keep[t]) { for (let k = 0; k < 27; k++) sceneData[o * 27 + k] = G.d[t * 27 + k]; for (let k = 0; k < 6; k++) meta[o * 6 + k] = G.meta[t * 6 + k]; o++; }
+  G.meta = meta; G.d = null; }
 const META = new Float32Array(G.meta); G.meta = null;
 const TRIS = META.length / 6;
 const sceneCount = sceneData.length / 9;
@@ -1432,9 +1653,9 @@ void main(){ vec4 a=uInv*vec4(vP.x,vP.y*uFlipY,-1,1), b=uInv*vec4(vP.x,vP.y*uFli
   float s=max(dot(d,uSun),0.); c+=uSunCol*(pow(s,600.)*8.+pow(s,24.)*.18);
   o=vec4(display(c),1.); }`;
 const WATER_VS = `#version 300 es
-layout(location=0) in vec3 aPos; uniform mat4 uVP; out vec3 vW; void main(){ vW=aPos; gl_Position=uVP*vec4(aPos,1.); }`;
+layout(location=0) in vec3 aPos; layout(location=2) in vec3 aCol; uniform mat4 uVP; out vec3 vW; out vec3 vD; void main(){ vW=aPos; vD=aCol; gl_Position=uVP*vec4(aPos,1.); }`;
 const WATER_FS = `#version 300 es
-precision highp float; in vec3 vW; uniform sampler2D uRefl; uniform vec2 uRes; uniform float uTime, uExposure, uFogD;
+precision highp float; in vec3 vW; in vec3 vD; uniform sampler2D uRefl; uniform vec2 uRes; uniform float uTime, uExposure, uFogD;
 uniform vec3 uEye, uSun, uSunCol, uDeep, uFog; uniform float uIce; out vec4 o;
 ${TONE}
 void main(){
@@ -1445,7 +1666,7 @@ void main(){
   vec3 v=normalize(uEye-vW);
   vec3 refl=texture(uRefl, uv+n.xz*vec2(.05,.05)).rgb;
   float fr=.06+.94*pow(1.-max(dot(n,v),0.),3.);
-  vec3 deep=display(uDeep);
+  vec3 deep=display(dot(vD,vec3(1.))>0. ? mix(vD,uDeep,uIce) : uDeep);
   vec3 c=mix(deep, refl*vec3(.8,.84,.82), clamp(fr*1.1+.06,0.,.92));
   vec3 h=normalize(uSun+v); float nh=max(dot(n,h),0.);
   vec3 glint=uSunCol*(pow(nh,2400.)*60.+pow(nh,700.)*2.2);
@@ -1488,7 +1709,7 @@ const COL_A = gl.createBuffer(), COL_B = gl.createBuffer();
   gl.bindVertexArray(null);
 }
 const water = new Float32Array(WATERS.flatMap(w => {
-  const wy = w.y ?? WATER_Y, v = (x, z) => [x, wy, z, 0, 1, 0, 0, 0, 0], out = [];
+  const wy = w.y ?? WATER_Y, dc = w.deep || [0, 0, 0], v = (x, z) => [x, wy, z, 0, 1, 0, ...dc], out = [];
   if (w.type === 'poly') { const p = w.pts; for (let i = 1; i < p.length - 1; i++) out.push(...v(...p[0]), ...v(...p[i]), ...v(...p[i + 1])); }
   else for (let i = 0; i < 48; i++) { const a0 = i / 48 * 6.2832, a1 = (i + 1) / 48 * 6.2832;
     out.push(...v(w.x, w.z), ...v(w.x + Math.cos(a0) * w.rx, w.z + Math.sin(a0) * w.rz), ...v(w.x + Math.cos(a1) * w.rx, w.z + Math.sin(a1) * w.rz)); }
