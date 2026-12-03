@@ -88,6 +88,7 @@ img { display: block; max-width: 100%; }
 
 /* ---------- chapter 01: wordmark ---------- */
 .ch { position: relative; }
+.fld { margin-top: clamp(80px, 11vw, 180px); }
 .wmrun { position: relative; height: 380vh; }
 .wmpin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: var(--orange); }
 .wmbig { position: absolute; left: 50%; top: 50%; width: min(80vw, 1240px); transform: translate(-50%, -50%); will-change: transform; }
@@ -139,7 +140,7 @@ img { display: block; max-width: 100%; }
 .pn.mn img { aspect-ratio: 736 / 540.8; }
 .pn figcaption { position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gut); margin-top: 16px; }
 .pn figcaption .a { grid-column: 1 / 3; } .pn figcaption .b { grid-column: 3 / 9; } .pn figcaption .c { grid-column: 9 / 13; text-align: right; }
-.hgb { position: absolute; z-index: 3; left: var(--gut); right: var(--gut); bottom: var(--gut); display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 8px; }
+.hgb { position: absolute; z-index: 3; left: var(--gut); right: var(--gut); bottom: var(--gut); display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 8px; }
 .hgb button { text-align: left; border-top: 1px solid var(--line); padding-top: 10px; position: relative; color: var(--mute); transition: color .3s; }
 .hgb button.on, .hgb button:hover { color: var(--beige); }
 .hgb button i { position: absolute; left: 0; top: -1px; height: 1px; width: var(--w, 0%); background: var(--orange); }
@@ -149,7 +150,7 @@ img { display: block; max-width: 100%; }
 .pat .mdl { position: absolute; height: auto; aspect-ratio: 1; overflow: visible; will-change: transform; }
 
 /* ---------- the last board, then the film once more, then the garden ---------- */
-.lastb img { width: 100%; height: auto; aspect-ratio: 1368 / 648; }
+.lastb img { width: 100%; height: auto; aspect-ratio: 2994 / 1676; }
 .end { position: relative; height: 300vh; margin-top: clamp(80px, 11vw, 180px); }
 .epin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: var(--film); }
 /* the film lands, then the three ways out open along the foot of the field */
@@ -207,11 +208,15 @@ img { display: block; max-width: 100%; }
   </section>
 
   <section class="stmt" id="welcome" aria-label="Welcome">
-    <div class="board wv" data-svg="brand/ab2.svg" data-key="b2" role="img" aria-label="Welcome to Médongaule, where the beauty of Korean garden meets French architecture. Discover Fati, a restaurant rooted in nature. Timeless moments. Gather around the table."></div>
+    <div class="board wv" data-svg="brand/ab2.svg" data-key="b2" role="img" aria-label="Welcome home to Médongaule, where the beauty of a Korean garden quietly meets French architecture, and the questions of Friedrich Nietzsche lead you back to yourself, to discover timeless moments in your journey."></div>
     <div class="stxt">
       <p class="lab mut" data-rv>Statement</p>
-      <p class="cp" data-rv>A Korean traditional garden in Yangpyeong, joined by French architecture and a restaurant that cooks what the garden grows. The identity takes its colour and its leaves from the mugwort and maples on site.</p>
+      <p class="cp" data-rv>A humanities garden in Yangpyeong, where a Korean traditional garden and a contemporary one are built around questions, with Friedrich Nietzsche at the centre. The identity takes its colour and its leaves from the mugwort and maples on site.</p>
     </div>
+  </section>
+
+  <section class="ch" id="field" aria-label="Wordmark on Maple Orange">
+    <div class="board fld"><img src="brand/ab3.webp" loading="lazy" decoding="async" alt="The Médongaule wordmark in Mugwort Beige on a full field of Maple Orange"></div>
   </section>
 
   <section class="ch" id="wordmark" aria-label="Wordmark">
@@ -245,7 +250,7 @@ img { display: block; max-width: 100%; }
   <section class="ch" id="fati" aria-label="Fati">
     <div class="sh"><p class="lab n">02</p><p class="lab t">Fati</p><p class="lab x mut">Garden to Table</p></div>
     <div class="ob" data-ob><img src="brand/ab6.webp" loading="lazy" decoding="async" alt="Fati posters in olive, orange and beige, standing in the garden"></div>
-    <div class="stxt"><p class="lab mut" data-rv>Restaurant</p><p class="cp" data-rv>Fati cooks with what grows around it. Its posters carry the same three colours and one line of type, so the restaurant reads as part of the garden.</p></div>
+    <div class="stxt"><p class="lab mut" data-rv>Restaurant</p><p class="cp" data-rv>Fati, named after amor fati, sits inside the Uberhaus and cooks with what grows on site and nearby. Its posters carry the same three colours and one line of type, so the restaurant reads as part of the garden.</p></div>
     <div class="ob" data-ob style="margin-top:clamp(56px,8vw,120px)"><img src="brand/ab7.webp" loading="lazy" decoding="async" alt="Restaurant and Café, the kitchen counter at Fati"></div>
   </section>
 
@@ -253,8 +258,8 @@ img { display: block; max-width: 100%; }
     <div class="hg" id="hg">
       <div class="hgp">
         <div class="hgt" id="hgt">
-          <figure class="pn"><img src="brand/ab8.webp" loading="lazy" decoding="async" alt="Business cards in olive, orange and beige"><figcaption><span class="lab a">01</span><span class="lab b">Business Card</span><span class="lab c mut">Front &amp; back, three colours</span></figcaption></figure>
-          <figure class="pn mn"><img src="brand/ab9.webp" loading="lazy" decoding="async" alt="Fati menus in beige and black"><figcaption><span class="lab a">02</span><span class="lab b">Menu Design</span><span class="lab c mut">Meal, single, side, vegan, dessert</span></figcaption></figure>
+          <figure class="pn"><img src="brand/ab8.webp" loading="lazy" decoding="async" alt="Business cards in olive, orange and beige, the wordmark on the front and staff names on the back"><figcaption><span class="lab a">01</span><span class="lab b">Business Card</span><span class="lab c mut">Front &amp; back, three colours</span></figcaption></figure>
+          <figure class="pn"><img src="brand/ab9.webp" loading="lazy" decoding="async" alt="Fati menus in olive, orange and beige"><figcaption><span class="lab a">02</span><span class="lab b">Menu Design</span><span class="lab c mut">Fati, three colours</span></figcaption></figure>
           <figure class="pn"><img src="brand/ab10.webp" loading="lazy" decoding="async" alt="Chopstick sleeves with the wordmark"><figcaption><span class="lab a">03</span><span class="lab b">Chopstick Hold</span><span class="lab c mut">One sleeve per colour</span></figcaption></figure>
           <figure class="pn"><img src="brand/ab11.webp" loading="lazy" decoding="async" alt="Medallion and lattice patterns"><figcaption><span class="lab a">04</span><span class="lab b">Graphic Elements</span><span class="lab c mut">From Korean window lattices</span></figcaption></figure>
           <figure class="pn"><img src="brand/ab12.webp" loading="lazy" decoding="async" alt="Leaflet, Collects"><figcaption><span class="lab a">05</span><span class="lab b">Digital Docent</span><span class="lab c mut">Collects</span></figcaption></figure>
@@ -264,8 +269,12 @@ img { display: block; max-width: 100%; }
           <figure class="pn"><img src="brand/ab16.jpg" loading="lazy" decoding="async" alt="Three phones on beige showing the Fati story and the Forest and Blossom posts"><figcaption><span class="lab a">09</span><span class="lab b">Social Media</span><span class="lab c mut">Fati, Forest, Blossom</span></figcaption></figure>
           <figure class="pn"><img src="brand/ab17.jpg" loading="lazy" decoding="async" alt="Three phones on orange showing the Visit story and the Persimmon and Stone posts"><figcaption><span class="lab a">10</span><span class="lab b">Social Media</span><span class="lab c mut">Visit, Persimmon, Stone</span></figcaption></figure>
           <figure class="pn"><img src="brand/ab18.jpg" loading="lazy" decoding="async" alt="Two phones on olive showing the Clouds and Maze posts"><figcaption><span class="lab a">11</span><span class="lab b">Social Media</span><span class="lab c mut">Clouds, Maze</span></figcaption></figure>
+          <figure class="pn"><img src="brand/ab20.webp" loading="lazy" decoding="async" alt="Editorial spread: three women in hanbok before a great rock, beside a black-and-white portrait under the slogan"><figcaption><span class="lab a">12</span><span class="lab b">Editorial</span><span class="lab c mut">The rock</span></figcaption></figure>
+          <figure class="pn"><img src="brand/ab21.webp" loading="lazy" decoding="async" alt="Editorial spread: a model in knitwear on the cover, and the towers of the Uberhaus under the slogan"><figcaption><span class="lab a">13</span><span class="lab b">Editorial</span><span class="lab c mut">Uberhaus</span></figcaption></figure>
+          <figure class="pn"><img src="brand/ab22.webp" loading="lazy" decoding="async" alt="Editorial spread: a hexagonal pavilion in the Korean garden, and a cover with a seated model"><figcaption><span class="lab a">14</span><span class="lab b">Editorial</span><span class="lab c mut">The pavilion</span></figcaption></figure>
+          <figure class="pn"><img src="brand/ab23.webp" loading="lazy" decoding="async" alt="Tote bags in beige, olive and orange: the slogan, the emblem and the wordmark"><figcaption><span class="lab a">15</span><span class="lab b">Tote Bag</span><span class="lab c mut">Three colours</span></figcaption></figure>
         </div>
-        <div class="hgb" id="hgb"><button type="button"><span class="lab">Card</span><i></i></button><button type="button"><span class="lab">Menu</span><i></i></button><button type="button"><span class="lab">Chopstick</span><i></i></button><button type="button"><span class="lab">Elements</span><i></i></button><button type="button"><span class="lab">Collects</span><i></i></button><button type="button"><span class="lab">Digital</span><i></i></button><button type="button"><span class="lab">Website</span><i></i></button><button type="button"><span class="lab">Archive</span><i></i></button><button type="button"><span class="lab">Beige</span><i></i></button><button type="button"><span class="lab">Orange</span><i></i></button><button type="button"><span class="lab">Olive</span><i></i></button></div>
+        <div class="hgb" id="hgb"><button type="button"><span class="lab">Card</span><i></i></button><button type="button"><span class="lab">Menu</span><i></i></button><button type="button"><span class="lab">Chopstick</span><i></i></button><button type="button"><span class="lab">Elements</span><i></i></button><button type="button"><span class="lab">Collects</span><i></i></button><button type="button"><span class="lab">Digital</span><i></i></button><button type="button"><span class="lab">Website</span><i></i></button><button type="button"><span class="lab">Archive</span><i></i></button><button type="button"><span class="lab">Beige</span><i></i></button><button type="button"><span class="lab">Orange</span><i></i></button><button type="button"><span class="lab">Olive</span><i></i></button><button type="button"><span class="lab">Rock</span><i></i></button><button type="button"><span class="lab">Uberhaus</span><i></i></button><button type="button"><span class="lab">Pavilion</span><i></i></button><button type="button"><span class="lab">Tote</span><i></i></button></div>
       </div>
     </div>
   </section>
@@ -277,7 +286,7 @@ img { display: block; max-width: 100%; }
 
   <section class="ch" id="garden" aria-label="The garden">
     <div class="sh"><p class="lab n">04</p><p class="lab t">The Garden</p><p class="lab x mut">The courtyard, from above</p></div>
-    <div class="lastb"><img src="brand/ab19.webp" loading="lazy" decoding="async" alt="The wordmark over the tiled roofs and planted courtyard of the Korean garden"></div>
+    <div class="lastb"><img src="brand/ab19.webp" loading="lazy" decoding="async" alt="Aerial view of hanok tiled roofs around a planted courtyard. The Médongaule wordmark sits at the centre, with the slogan split above and below it."></div>
     <div class="end" id="end">
       <div class="epin" id="epin">
         <div class="efly" id="efly" data-wm></div>
