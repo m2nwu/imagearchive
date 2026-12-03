@@ -388,20 +388,31 @@ function siteDistA(x, z) {
 const BASIN = { cx: 30, cz: 222, rx: 222, rz: 190 };
 const LOOP = { cx: 34, cz: 218, rx: 182, rz: 152, w: 6 };
 const basinN = (x, z) => Math.hypot((x - BASIN.cx) / BASIN.rx, (z - BASIN.cz) / BASIN.rz);
-const loopDist = (x, z) => { const a = Math.atan2((z - LOOP.cz) / LOOP.rz, (x - LOOP.cx) / LOOP.rx);
-  return Math.hypot(x - (LOOP.cx + Math.cos(a) * LOOP.rx), z - (LOOP.cz + Math.sin(a) * LOOP.rz)); };
+// the white promenade as traced from the aerial photograph (garden notes 12-03): the west avenue, the ring round the
+// oval lawn and the east road, replacing the ellipse that used to circle the whole valley
+const PROM_RAW = [[[138.9,20.8],[121.8,41.9],[90.8,58.3],[57.1,74.7],[40.7,87.7],[35.5,102.2],[40.2,116.8],[39.9,136.7],[26.4,164.2],[4.3,193],[-22.4,218.2],[-45.1,217.5],[-82.2,228.7],[-112.1,253],[-128.4,282.2],[-135.3,315.5],[-133.9,343.9],[-123.6,359.3],[-107.9,375.7],[-99.6,401.2],[-99,433.5],[-106.4,478.4]], [[134.6,27.4],[141.6,34.6],[144.3,44.9],[142.9,56.6],[159,66.8],[187.6,63.6],[217.3,53.1],[221.1,39.1],[205.9,25.8],[176.7,21.1],[152.5,20.4],[134.6,27.4]], [[176.4,65.9],[177.6,82.4],[178.7,101.1],[178.2,125.3],[171.3,154],[154,180.6],[105.1,199],[50.3,220.1],[23.4,260.4],[0.4,304.7],[-16.6,335.5],[-30.1,355.4],[-55,368.2],[-100,376],[-132.5,370.5]]];
+const PROM = PROM_RAW.map((P, k) => { const closed = k === 1, n = closed ? P.length - 1 : P.length, out = [], at = i => closed ? P[(i + n) % n] : P[Math.max(0, Math.min(n - 1, i))];
+  for (let i = 0; i < (closed ? n : n - 1); i++) { const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
+    for (let t = 0; t < 1; t += .2) { const t2 = t * t, t3 = t2 * t, c = (a, b, c2, d) => .5 * (2 * b + (-a + c2) * t + (2 * a - 5 * b + 4 * c2 - d) * t2 + (-a + 3 * b - 3 * c2 + d) * t3);
+      out.push([c(p0[0], p1[0], p2[0], p3[0]), c(p0[1], p1[1], p2[1], p3[1])]); } }
+  out.push(closed ? out[0] : at(n - 1)); return out; });
+const PROM_PTS = PROM.flat();
+const loopDist = (x, z) => { let d = 1e9;
+  for (const P of PROM) for (let i = 0; i < P.length - 1; i++) { const ax = P[i][0], az = P[i][1], vx = P[i + 1][0] - ax, vz = P[i + 1][1] - az,
+      t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz + 1e-9))), q = Math.hypot(x - ax - vx * t, z - az - vz * t); if (q < d) d = q; }
+  return d; };
 const POND = { x: -196, z: 452, rx: 46, rz: 26 };   // the reservoir at the valley mouth
 // --- stations: position (m), clearing radius (m), placeholder builder, camera beat ---
 const STATIONS = [
-  { id: 'H', name: '마름모 정원',      x: -80, z: 292, r: 46 },
-  { id: 'I', name: '비늘무늬 원형 정원', x: 119, z: 333, r: 20 },
-  { id: 'J', name: '동심원 정원',      x: 20,  z: 398, r: 25 },
-  { id: 'G', name: '원형 극장',        x: 10,  z: 226, r: 32 },
+  { id: 'H', name: '이데아',           x: -80, z: 292, r: 46 },
+  { id: 'I', name: '불굴의 정신',       x: 119, z: 333, r: 20 },
+  { id: 'J', name: '선비의 나라',      x: 20,  z: 398, r: 25 },
+  { id: 'G', name: '여정',             x: 10,  z: 226, r: 32 },
   { id: 'K', name: '콘크리트 큐브',    x: 70,  z: 165, r: 24 },
   { id: 'F', name: '한국정원',         x: -92, z: 48,  r: 60 },
-  { id: 'C', name: '테라코타 원형관',  x: 94,  z: 72,  r: 25 },
-  { id: 'D', name: '캐노피 파빌리온',  x: 116, z: 122, r: 19 },   // aerial label 7 (r3-01)
-  { id: 'P', name: '석조 파빌리온',    x: 140, z: 84,  r: 20 },   // provisional: aerial label 5, awaiting the owner
+  { id: 'C', name: '미로',             x: 94,  z: 72,  r: 25 },
+  { id: 'D', name: '깨달음',           x: 116, z: 122, r: 19 },   // aerial label 7 (r3-01)
+  { id: 'P', name: '자유',             x: 140, z: 84,  r: 20 },   // provisional: aerial label 5, awaiting the owner
   { id: 'E', name: '타원 잔디',        x: 173, z: 53,  r: 18 },
   { id: 'B', name: '위버하우스',       x: 198, z: 14,  r: 44 },
   { id: 'A', name: '열주 회랑',        x: 8,   z: -4,  r: 0 }
@@ -412,7 +423,7 @@ const ST = Object.fromEntries(STATIONS.map(s => [s.id, s]));
 const KEYS = [
   [0.000, [18, 235, 640],  [24, 10, 175]],        // the whole garden under the mountain
   [0.045, [-40, 105, 470], [-80, 0, 300]],        // descend toward the sculpture garden
-  [0.080, [-124, 30, 348], [-80, 0, 292]],        // H  the diamond of marble sculptures
+  [0.080, [-124, 30, 348], [-80, 0, 292]],        // H  Idea: the slate rhombus of stainless columns
   [0.115, [-80, 1.8, 318], [-80, 2.6, 288]],      //    at eye level on the flagstone path
   [0.145, [-80, 9.5, 294], [-78, 2, 266]],
   [0.162, [60, 16, 362],   [119, 3, 333]],
@@ -1109,7 +1120,8 @@ Object.assign(M_, {
   marble: [lin('#8F9398'), lin('#A5A8AC'), lin('#7E8287'), lin('#B3B5B7')],
   dryGround: lin('#C8B48E'), flag: lin('#BDB7AA'), terrace: lin('#9DA2A3'), terrace2: lin('#B2B4B0'),
   rough: [lin('#A39C8E'), lin('#ADA697'), lin('#958F82'), lin('#B6AF9F')], gravel: lin('#CDB592'), post: lin('#6E6458'),
-  brickFloor: lin('#B5654A'), brickFloor2: lin('#C67A5C'), seat: lin('#9C5038')
+  brickFloor: lin('#B5654A'), brickFloor2: lin('#C67A5C'), seat: lin('#9C5038'),
+  slateBed: lin('#4E5662'), slateRim: lin('#626A76'), steel: lin('#C4CAD0'), steelTop: lin('#E4E8EC')
 });
 // a triangle whose normal is forced to point up (for ground patches drawn as fans)
 Geo.prototype.triUp = function (a, b, c, col) {
@@ -1152,28 +1164,30 @@ Object.assign(BUILD, {
       G.quad(P(24.6, a0, 3.95), P(24.6, a1, 3.95), P(32, a1, 0), P(32, a0, 0), C.lawn); }
     G.kind = K.STATIC;
   },
-  // H — a diamond-shaped dry garden planted with rows of faceted marble sculptures, cut by a flagstone path
+  // H — IDEA: a rhombus of blue-grey slate with a circle of stepped slate ridges, a stainless-steel column
+  //     standing in every row (aerial label 11, garden notes c08)
   H(s) {
-    const A = 46, B = 31, inside = (u, v, m = 0) => Math.abs(u) / (A - m) + Math.abs(v) / (B - m * .67) <= 1;
+    const A = 46, B = 31, R = 26.5;
     const D = [[A, 0], [0, B], [-A, 0], [0, -B]].map(([u, v]) => [s.x + u, .06, s.z + v]);
-    for (let i = 0; i < 4; i++) G.triUp([s.x, .06, s.z], D[i], D[(i + 1) % 4], M_.dryGround);
+    for (let i = 0; i < 4; i++) G.triUp([s.x, .06, s.z], D[i], D[(i + 1) % 4], M_.slateBed);
     const edge = [[A, 0], [0, B], [-A, 0], [0, -B], [A, 0]];
     for (let i = 0; i < 4; i++) { const [u0, v0] = edge[i], [u1, v1] = edge[i + 1], L = Math.hypot(u1 - u0, v1 - v0);
       G.box(s.x + (u0 + u1) / 2, .25, s.z + (v0 + v1) / 2, L + 1, .5, .9, M_.flag, Math.atan2(-(v1 - v0), u1 - u0)); }
-    G.box(s.x, .1, s.z, 3.2, .1, 2 * B, M_.flag);                             // flagstone path, north–south
-    G.box(s.x, .12, s.z, 11, .12, 11, lin('#C9BFA8'), .7854);                 // square flagstone terrace at the centre (beige, #89)
-    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if ((i + j) % 2 === 0) {
-      const u = i * 1.9, v = j * 1.9; G.box(s.x + (u - v) * .7071, .19, s.z + (u + v) * .7071, 1.7, .02, 1.7, M_.flag, .7854); }
-    for (let gu = -5; gu <= 5; gu++) for (let gv = -4; gv <= 4; gv++) {
-      const u = gu * 8.4 + (gv % 2 ? 4.2 : 0), v = gv * 6.6;
-      if (!inside(u, v, 6) || Math.abs(u) < 5 || Math.abs(u) + Math.abs(v) < 12) continue;
-      sculpture(s.x + u, s.z + v, 0, .92 + hash(gu, gv) * .16);
-    }
-    for (let i = 0; i < 220; i++) {                                          // grasses and low shrubs
-      const u = (rnd() - .5) * 2 * A, v = (rnd() - .5) * 2 * B;
-      if (!inside(u, v, 2) || Math.abs(u) < 2.6) continue;
-      const r = .35 + rnd() * .5; G.kind = K.LEAF; G.v = rnd();
-      G.blob(s.x + u, r * .4, s.z + v, r, r * .7, r, jitter(pick(AUTUMN_NEAR), .25), .2, 0); G.kind = K.STATIC;
+    G.disc(s.x, .1, s.z, R + .8, R + .8, M_.slateRim, 64);                       // paler rim ring of the circle
+    G.disc(s.x, .14, s.z, R, R, M_.slateBed, 64);
+    // ridges run parallel to the north-east edge, one stainless column on each ridge step
+    const dx = -A, dz = B, Ld = Math.hypot(dx, dz), ux = dx / Ld, uz = dz / Ld, nx = -uz, nz = ux;
+    const rot = Math.atan2(-uz, ux), gap = 4.4;
+    for (let k = -5; k <= 5; k++) {
+      const p = k * gap, half = Math.sqrt(R * R - p * p) - .6; if (half < 3) continue;
+      const cx = s.x + nx * p, cz = s.z + nz * p;
+      G.box(cx, .3, cz, half * 2, .6, 1.5, k & 1 ? M_.slate : M_.slateTop, rot, M_.slateTop);
+      G.box(cx, .62, cz, half * 2 - 1, .16, .6, M_.slateTop, rot);
+      const n = Math.floor(half * 2 / 4.2);
+      for (let i = 0; i <= n; i++) { const t = (i - n / 2) * 4.2 + (k & 1 ? 2.1 : 0);
+        if (Math.abs(t) > half - .4) continue;
+        const x = cx + ux * t, z = cz + uz * t;
+        G.cyl(x, .5, z, .17, 2.8, M_.steel, 10, M_.steelTop); }
     }
   },
   // P — a pavilion of rough stone blocks with a doorway straight through, in a gravel court ringed by wisteria pergolas
@@ -1216,6 +1230,8 @@ Object.assign(BUILD, {
         if (i % 2) G.blob(x, 2.7, z + .9, .35, .8, .35, jitter(lin('#4F7A2E'), .2), .2, 0); }
       G.kind = K.STATIC;
     }
+    // FREEDOM: three T-shaped marble sculptures on the gravel court in front of the pavilion (garden notes c07)
+    sculpture(s.x - 8, s.z + 13, .4, .85); sculpture(s.x + 8.5, s.z + 14, -.3, .75); sculpture(s.x + .5, s.z + 17.5, .1, .65);
   }
 });
 
@@ -1234,6 +1250,7 @@ function xtraBusy(x, z, m = 0) {
   if (Math.hypot((x - 236) / (15.5 + m), (z - 134) / (11.5 + m)) < 1) return true;                    // 15 sand garden
   if (Math.hypot((x - 213) / (11.5 + m), (z - 107) / (8.5 + m)) < 1) return true;                     // 17 rock garden
   if (Math.hypot(x - 143, z - 246) < 16 + m) return true;                                             // 20 winding paths
+  if (Math.hypot((x - 219) / (22 + m), (z - 174) / (18 + m)) < 1) return true;                       // 18 pine wood
   { const dx = x - X16.x, dz = z - X16.z, a = dx * X16.ux + dz * X16.uz, b = -dx * X16.uz + dz * X16.ux;
     if (Math.abs(a) < 21 + m && Math.abs(b) < 5 + m) return true; }                                   // 16 paver strip
   { const [lx, lz] = toLocal(ST.B, -.06, x, z), r = Math.hypot(lx - BRIDGE.cx, lz - BRIDGE.cz);
@@ -1246,7 +1263,7 @@ const pathDist = (x, z) => { let d = 1e9; for (const [ax, az, bx, bz] of PATHS) 
 for (const s of STATIONS) {
   if (!s.r || s.id === 'B') continue;
   let best = null;
-  for (let i = 0; i < 360; i++) { const a = i / 360 * 6.2832, x = LOOP.cx + Math.cos(a) * LOOP.rx, z = LOOP.cz + Math.sin(a) * LOOP.rz, d = Math.hypot(x - s.x, z - s.z); if (!best || d < best[2]) best = [x, z, d]; }
+  for (const [x, z] of PROM_PTS) { const d = Math.hypot(x - s.x, z - s.z); if (!best || d < best[2]) best = [x, z, d]; }
   const dx = best[0] - s.x, dz = best[1] - s.z, L = Math.hypot(dx, dz) - s.r;
   if (L < 2) continue;
   const ux = dx / (L + s.r), uz = dz / (L + s.r), cx = s.x + ux * (s.r + L / 2), cz = s.z + uz * (s.r + L / 2);
@@ -1258,15 +1275,17 @@ for (const [a, b] of [['G', 'I'], ['G', 'F'], ['C', 'D']]) {
   if (L > 2) { G.box(p.x + dx / D * (p.r + L / 2), .08, p.z + dz / D * (p.r + L / 2), L + 2, .16, 3, M_.promenade, Math.atan2(-dz, dx)); PATHS.push([p.x, p.z, q.x, q.z]); }
 }
 // patterned square stones set into the promenade every few metres
-for (let i = 0; i < 200; i++) {
-  const a = i / 200 * 6.2832, x = LOOP.cx + Math.cos(a) * LOOP.rx, z = LOOP.cz + Math.sin(a) * LOOP.rz;
+for (let i = 0; i < PROM_PTS.length; i += 2) {
+  const [x, z] = PROM_PTS[i], [x2, z2] = PROM_PTS[Math.min(i + 1, PROM_PTS.length - 1)];
   if (stationDist(x, z) < 2) continue;
-  const tx = -Math.sin(a) * LOOP.rx, tz = Math.cos(a) * LOOP.rz;
-  G.box(x, .18, z, 1.5, .05, 1.5, i % 4 ? M_.inlay : lin('#A88F7A'), Math.atan2(-tz, tx) + .7854);
+  G.box(x, .18, z, 1.5, .05, 1.5, (i >> 1) % 4 ? M_.inlay : lin('#A88F7A'), Math.atan2(-(z2 - z), x2 - x) + .7854);
   G.disc(x, .215, z, .48, .48, lin('#C9C6BE'), 16);
 }
 // the white promenade around the contemporary garden, and the reservoir at the valley mouth
-G.kind = K.STATIC; G.band(LOOP.cx, LOOP.cz, LOOP.rx, LOOP.rz, LOOP.w, 0, .16, M_.promenade, 220);
+G.kind = K.STATIC;
+for (const P of PROM) { for (let i = 0; i < P.length - 1; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1], L = Math.hypot(bx - ax, bz - az);
+    G.box((ax + bx) / 2, .08, (az + bz) / 2, L + .6, .16, LOOP.w, M_.promenade, Math.atan2(-(bz - az), bx - ax)); }
+  for (let i = 0; i < P.length; i += 2) G.disc(P[i][0], .165, P[i][1], LOOP.w / 2, LOOP.w / 2, M_.promenade, 14); }
 WATERS.push({ type: 'disc', x: POND.x, z: POND.z, rx: POND.rx, rz: POND.rz });
 G.band(POND.x, POND.z, POND.rx + 1.2, POND.rz + 1.2, 2.4, 0, .3, M_.granite, 80);
 G.site = false; G.kind = K.STATIC;
@@ -1466,6 +1485,10 @@ G.site = false; G.kind = K.STATIC;
     const grass = (x, z) => { G.kind = K.DRY; G.cone(x, hy(x, z) - .05, z, .5 + rnd() * .3, .7 + rnd() * .5, jitter(lin('#C8A45E'), .15), 4); G.kind = K.STATIC; };
     // clear the trees and shrubs that stood where the new places go
     for (let i = 0; i < TREE_R.length; i += 4) if (xtraBusy(TREE_R[i], TREE_R[i + 1], 2.5)) KILL.push(TREE_R[i + 2], TREE_R[i + 3]);
+    // the aerial shows open dry meadow between the gardens, not a forest: thin the trees on the valley floor away from
+    // the stations and the Korean garden's slope (KILL keeps every random draw where it was)
+    for (let i = 0; i < TREE_R.length; i += 4) { const x = TREE_R[i], z = TREE_R[i + 1];
+      if (basinN(x, z) < .93 && stationDist(x, z) > 16 && hash(x * .37, z * .53) > .3) KILL.push(TREE_R[i + 2], TREE_R[i + 3]); }
     // 6 — a long low gallery in dark board-formed concrete with round roof lights
     { const x = 128, z = 170;
       G.box(x, 1.7, z, 32, 3.4, 6, lin('#3A3D40'), 0, lin('#55595D'));
@@ -1492,34 +1515,54 @@ G.site = false; G.kind = K.STATIC;
       G.ring(x, 0, z, 3, 6.2, .13, M_.slate, 36);
       G.cyl(x, 0, z, 3, .4, lin('#E9E5DA'), 24);
       for (let i = 0; i < 22; i++) { const a = rnd() * 6.2832, r = 7.2 + rnd() * 7.4, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; i % 3 ? grass(px, pz) : shrub(px, pz); } }
-    // 15 — a sand garden with bean-shaped lawns and a scatter of stepping discs
+    // 15 — PROSPERITY: a sand garden with a grass burial mound and round planted beds (garden notes c14)
     { const x = 236, z = 134;
       G.disc(x, .04, z, 15, 11, lin('#DCCFAF'), 40);
-      G.kind = K.LAWN;
-      for (let k = 0; k < 6; k++) { const a0 = rnd() * 6.2832, cx = x + (rnd() - .5) * 18, cz = z + (rnd() - .5) * 12;
-        for (let j = 0; j < 4; j++) { const a = a0 + j * .45, px = cx + Math.cos(a) * j * 1.6, pz = cz + Math.sin(a) * j * 1.6;
-          if (Math.hypot((px - x) / 13.5, (pz - z) / 9.5) < 1) G.disc(px, .07, pz, 1.5, 1.5, C.lawn, 14); } }
-      G.kind = K.STATIC;
-      for (let i = 0; i < 10; i++) G.disc(x + (rnd() - .5) * 22, .075, z + (rnd() - .5) * 15, .6, .6, lin('#A9A396'), 12); }
-    // 16 — a strip of square stone pavers either side of a dark path, running down the slope
-    { G.box(X16.x, .06, X16.z, 1.6, .12, 42, lin('#3B3D3F'), Math.atan2(X16.ux, X16.uz));
-      for (let i = 0; i < 8; i++) { const t = -17.5 + i * 5, sd = i % 2 ? 1 : -1, px = X16.x + X16.ux * t - X16.uz * sd * 3.2, pz = X16.z + X16.uz * t + X16.ux * sd * 3.2;
-        G.box(px, .08, pz, 4.2, .16, 4.2, lin('#B9B6AE'), Math.atan2(X16.ux, X16.uz)); if (i % 2) shrub(px - X16.uz * sd * 3.4, pz + X16.ux * sd * 3.4); } }
+      G.kind = K.LAWN; G.blob(x - 2, .1, z + 1, 6.8, 2.3, 5.2, C.lawn, .04, 1); G.kind = K.STATIC;
+      for (const [bx, bz] of [[-11, -5], [-11, 5], [9.5, -6.5], [9.5, 6.5]]) {
+        G.ring(x + bx, .04, z + bz, 1.9, 2.5, .22, M_.granite, 28);
+        G.kind = K.LAWN; G.disc(x + bx, .2, z + bz, 1.9, 1.9, C.lawn, 20); G.kind = K.STATIC;
+        for (let q = 0; q < 5; q++) shrub(x + bx + (q - 2) * .6, z + bz + ((q * 7) % 3 - 1) * .6, .35); }
+      for (let q = 0; q < 8; q++) G.disc(x - 2 + (q - 3.5) * 2.1, .075, z + 8.4, .55, .55, lin('#A9A396'), 12); }
+    // 16 — MIRACLE ON THE HAN: a narrow stone-edged water channel running down the slope between pavers and bamboo
+    { const rot = Math.atan2(X16.ux, X16.uz), Q = (t, w) => [X16.x + X16.ux * t - X16.uz * w, X16.z + X16.uz * t + X16.ux * w];
+      G.box(X16.x, .05, X16.z, 5.0, .1, 44, lin('#6F6D68'), rot);
+      G.box(Q(0, -1.6)[0], .15, Q(0, -1.6)[1], .35, .3, 43, lin('#B9B6AE'), rot);
+      G.box(Q(0, 1.6)[0], .15, Q(0, 1.6)[1], .35, .3, 43, lin('#B9B6AE'), rot);
+      WATERS.push({ type: 'poly', pts: [Q(-21, -1.3), Q(-21, 1.3), Q(21, 1.3), Q(21, -1.3)], deep: [.36, .43, .40], y: .13 });
+      for (let i = 0; i < 8; i++) { const t = -17.5 + i * 5, sd = i % 2 ? 1 : -1, [px, pz] = Q(t, sd * 4.6);
+        G.box(px, .08, pz, 3.6, .16, 3.6, lin('#B9B6AE'), rot); }
+      for (const sd of [-1, 1]) for (let c = 0; c < 6; c++) { const [cx, cz] = Q(-17 + c * 7 + sd * 1.5, sd * 8.6);
+        for (let k = 0; k < 9; k++) { const bx = cx + (rnd() - .5) * 3.4, bz = cz + (rnd() - .5) * 3.4, h = 5.5 + rnd() * 3.5;
+          G.cyl(bx, hy(bx, bz), bz, .07, h, lin('#7FA05A'), 5);
+          G.kind = K.LEAF; G.v = rnd(); G.blob(bx, hy(bx, bz) + h - .5, bz, .55, 1.0, .55, jitter(lin('#6B9A3E'), .15), .2, 0); G.kind = K.STATIC; } } }
     // 17 — a rock garden: a pile of grey boulders on sand
     { const x = 213, z = 107;
       G.disc(x, .04, z, 11, 8, lin('#D2C3A0'), 32);
       for (let i = 0; i < 20; i++) { const a = rnd() * 6.2832, r = Math.sqrt(rnd()) * .85; rock(x + Math.cos(a) * r * 10, z + Math.sin(a) * r * 7, .6 + rnd() * (i < 5 ? 1.6 : .8)); } }
-    // 20 — terraced winding paths: grey paths following the contour, held by low dry-stone walls, shrubs between
+    // 20 — ESCAPE ROUTE: a path winding through a stand of rods leaning in the same direction (garden notes c10)
     { const x = 143, z = 246;
-      for (let k = 0; k < 3; k++) for (let i = 0; i < 12; i++) {
-        const t0 = -15 + i * 2.6, t1 = t0 + 2.6, w0 = Math.sin(t0 * .22 + k) * 2.2 + (k - 1) * 8, w1 = Math.sin(t1 * .22 + k) * 2.2 + (k - 1) * 8;
+      for (let i = 0; i < 14; i++) {
+        const t0 = -18 + i * 2.6, t1 = t0 + 2.6, w0 = Math.sin(t0 * .22) * 3.4, w1 = Math.sin(t1 * .22) * 3.4;
         const ax = x + t0 * .6 + w0 * .8, az = z + t0 * .8 - w0 * .6, bx = x + t1 * .6 + w1 * .8, bz = z + t1 * .8 - w1 * .6;
-        if (Math.hypot((ax + bx) / 2 - x, (az + bz) / 2 - z) > 15) continue;
         const L = Math.hypot(bx - ax, bz - az), r = Math.atan2(-(bz - az), bx - ax);
-        G.box((ax + bx) / 2, .07, (az + bz) / 2, L + .3, .14, 2.2, lin('#A8A9A6'), r);
-        G.box((ax + bx) / 2 + .8 * 1.6, .3, (az + bz) / 2 - .6 * 1.6, L + .3, .6, .5, M_.wallStone2, r);
-        if (i % 2) shrub((ax + bx) / 2 - .8 * 3.4, (az + bz) / 2 + .6 * 3.4); else grass((ax + bx) / 2 - .8 * 3.2, (az + bz) / 2 + .6 * 3.2);
-      } }
+        G.box((ax + bx) / 2, .07, (az + bz) / 2, L + .3, .14, 2.4, lin('#A8A9A6'), r); }
+      for (let i = 0; i < 70; i++) { const px = x + (rnd() - .5) * 32, pz = z + (rnd() - .5) * 28, py = hy(px, pz), h = 3.4 + rnd() * 2.2, lean = .26 + rnd() * .08;
+        const dxl = Math.sin(lean) * h, tp = [px + dxl * .6, py + Math.cos(lean) * h, pz - dxl * .8];
+        if (Math.hypot(px - x, pz - z) > 16) continue;
+        const w0 = Math.sin(((px - x) * .6 + (pz - z) * .8) * .22) * 3.4, off = ((px - x) * .8 - (pz - z) * .6) - w0; if (Math.abs(off) < 1.6) continue;
+        G.tri([px - .17, py, pz], [px + .17, py, pz], tp, lin('#6A6966')); G.tri([px, py, pz - .17], [px, py, pz + .17], tp, lin('#7A7976')); } }
+    // 18 — HARD TIMES: a dark pine wood beside a tall board-formed concrete wall (garden notes c13)
+    { const x = 219, z = 174;
+      G.disc(x, .03, z, 22, 18, lin('#C9B88F'), 36);
+      G.box(x - 14, 3.0, z + 4, 22, 6, .7, lin('#8E8C86'), -.35, lin('#A2A09A'));
+      G.box(x - 14, 3.0, z + 4 - .06, 22, .12, .72, lin('#6E6C67'), -.35);
+      for (let i = 0; i < 110; i++) { const a = rnd() * 6.2832, rr = Math.sqrt(rnd()), px = x + Math.cos(a) * rr * 21, pz = z + Math.sin(a) * rr * 17;
+        if (Math.hypot(px - (x - 14), pz - (z + 4)) < 3 && i % 2) continue;
+        const py = hy(px, pz), h = 8 + rnd() * 6, r = 1.5 + rnd() * .8;
+        G.kind = K.PINE; G.cyl(px, py, pz, .22, h * .45, lin('#5A4332'), 5);
+        for (let k = 0; k < 3; k++) G.cone(px, py + h * .2 + k * h * .22, pz, r * (1 - k * .25), h * .46, jitter(lin('#2A4C2B'), .15), 7);
+        G.kind = K.STATIC; } }
     // Überhaus — the curved bridge: a wide ramp sweeping round the east end, up to the roof deck among the towers
     { const at = frame2(ST.B, -.06), { cx, cz, R, a0, a1 } = BRIDGE, N = 44, W = 1.7, T = .35, YT = 6.6;
       const [sx, sz] = at(cx + Math.cos(a0) * R, cz + Math.sin(a0) * R), y0 = Math.max(0, hy(sx, sz)) + .05;
